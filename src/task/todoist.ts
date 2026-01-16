@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { TodoistApi } from '@doist/todoist-api-typescript'
+import { TodoistApi } from '@doist/todoist-api-typescript';
 import { ConfigService } from '@nestjs/config';
 import { Task } from './entities/task.entity';
 
@@ -7,15 +7,18 @@ import { Task } from './entities/task.entity';
 export class TodoistService {
   api: TodoistApi;
   constructor(private readonly configService: ConfigService) {
-    const token = this.configService.getOrThrow('TODOIST_API_TOKEN')
-    this.api = new TodoistApi(token)
+    const token = this.configService.getOrThrow('TODOIST_API_TOKEN');
+    this.api = new TodoistApi(token);
   }
 
   fetchTask(id: string) {
     return this.api.getTask(id);
   }
   create(task: Task) {
-    return this.api.addTask({ content: task.title, description: task?.description ?? undefined, });
+    return this.api.addTask({
+      content: task.title,
+      description: task?.description ?? undefined,
+    });
   }
   update(id: string, task: Partial<Task>) {
     return this.api.updateTask(id, { content: task.title });
@@ -23,5 +26,4 @@ export class TodoistService {
   delete(id: string) {
     return this.api.deleteTask(id);
   }
-
 }
