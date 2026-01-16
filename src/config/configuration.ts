@@ -1,4 +1,3 @@
-
 export default () => ({
   port: Number.parseInt(process.env.PORT || "3000", 10),
   database: {
