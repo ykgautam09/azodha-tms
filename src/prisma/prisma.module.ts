@@ -7,4 +7,4 @@ import { PrismaProvider } from './prisma.provider';
   providers: [PrismaProvider, PrismaService],
   exports: [PrismaService],
 })
-export class PrismaModule {}
+export class PrismaModule { }
