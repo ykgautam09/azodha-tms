@@ -13,25 +13,37 @@ export class TodoistService {
   }
 
   fetchTask(id: string) {
-    return this.retryWithExponentialBackoff(() => this.api.getTask(id), { retries: 3 })
+    return this.retryWithExponentialBackoff(() => this.api.getTask(id), {
+      retries: 3,
+    });
   }
 
-  create(task: Task) {
-    return this.retryWithExponentialBackoff(() => this.api.addTask({
-      content: task.title,
-      description: task?.description ?? undefined,
-    }), { retries: 3 })
+  create(task: { title: string; description?: string }) {
+    return this.retryWithExponentialBackoff(
+      () =>
+        this.api.addTask({
+          content: task.title,
+          description: task?.description ?? undefined,
+        }),
+      { retries: 3 },
+    );
   }
 
   update(id: string, task: Partial<Task>) {
-    return this.retryWithExponentialBackoff(() => this.api.updateTask(id, { content: task.title }), { retries: 3 })
+    return this.retryWithExponentialBackoff(
+      () => this.api.updateTask(id, { content: task.title }),
+      { retries: 3 },
+    );
   }
 
   delete(id: string) {
-    return this.retryWithExponentialBackoff(() => this.api.deleteTask(id), { retries: 3 })
+    return this.retryWithExponentialBackoff(() => this.api.deleteTask(id), {
+      retries: 3,
+    });
   }
 
-  private async retryWithExponentialBackoff<T>(fn: () => Promise<T>,
+  private async retryWithExponentialBackoff<T>(
+    fn: () => Promise<T>,
     {
       retries,
       baseDelayMs = 200,
@@ -52,8 +64,13 @@ export class TodoistService {
           throw error;
         }
 
-        const exponentialDelay = Math.min(baseDelayMs * 2 ** (attempt - 1), maxDelayMs,);
-        const delay = jitter ? Math.random() * exponentialDelay : exponentialDelay;
+        const exponentialDelay = Math.min(
+          baseDelayMs * 2 ** (attempt - 1),
+          maxDelayMs,
+        );
+        const delay = jitter
+          ? Math.random() * exponentialDelay
+          : exponentialDelay;
         await sleep(delay);
       }
     }

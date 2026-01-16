@@ -6,8 +6,8 @@ export class CreateTaskDto {
   title: string;
   @IsString()
   @IsOptional()
-  description: string;
+  description?: string;
   @IsString()
   @IsOptional()
-  completionStatus: string;
+  completionStatus?: string;
 }

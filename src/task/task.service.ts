@@ -3,7 +3,6 @@ import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { TodoistService } from './todoist';
-import { Task } from '../../generated/prisma/client';
 
 @Injectable()
 export class TaskService {
@@ -31,7 +30,7 @@ export class TaskService {
     let dbRecord = await this.prismaService.task.findFirst({ where: { id } });
 
     if (dbRecord && dbRecord?.lastSyncAt != dbRecord?.updatedAt) {
-      dbRecord = await this.syncTask(id, dbRecord);
+      dbRecord = await this.syncRecord(id);
     }
 
     return dbRecord;
@@ -50,38 +49,69 @@ export class TaskService {
     return task;
   }
 
-  async syncTask(id: string, localRecord: Task) {
-    // fetch remote data
-    const remoteData = await this.externalTodoService.fetchTask(id);
+  async syncRecord(id: string) {
+    const local = await this.prismaService.task.findFirst({ where: { id } });
+    const remote = await this.externalTodoService.fetchTask(id);
 
-    const remoteUpdatedAt = remoteData?.updatedAt
-      ? new Date(remoteData.updatedAt)
+    if (!local && remote) {
+      await this.create({
+        title: remote.content,
+        description: remote?.description,
+      });
+    }
+
+    if (local && !remote) {
+      await this.externalTodoService.create({
+        title: local.title,
+        description: local.description ?? undefined,
+      });
+    }
+
+    const remoteUpdatedAt = remote?.updatedAt
+      ? new Date(remote.updatedAt)
       : null;
-    const localUpdatedAt = localRecord?.updatedAt
-      ? new Date(localRecord.updatedAt)
-      : null;
+    const localUpdatedAt = local?.updatedAt ? new Date(local.updatedAt) : null;
 
     // assuming latest updated data is the correct record
     if (
       !remoteUpdatedAt ||
       (localUpdatedAt && localUpdatedAt >= remoteUpdatedAt)
     ) {
-      const { completionStatus, lastSyncAt, ...remoteRawData } = localRecord;
       await this.externalTodoService.update(id, {
-        ...remoteRawData,
-        description: localRecord?.description ?? undefined,
+        title: local?.title,
+        description: local?.description ?? undefined,
       });
     } else {
       await this.prismaService.task.update({
         where: { id },
         data: {
-          title: remoteData?.content,
-          description: remoteData?.description,
+          title: remote?.content,
+          description: remote?.description,
           lastSyncAt: new Date(),
         },
       });
     }
-
     return await this.prismaService.task.findFirst({ where: { id } });
+  }
+
+  async syncLocalRecords() {
+    try {
+      const ids = await this.prismaService.$queryRaw<
+        { id: string }[]
+      >`SELECT id FROM "Task" WHERE "updatedAt" IS DISTINCT FROM "lastSyncedAt"`;
+
+      const validIds = ids.map((id) => id?.id);
+      for (const id of validIds) {
+        await this.syncRecord(id);
+      }
+
+      // update last sync date in local records
+      await this.prismaService.task.updateMany({
+        data: { lastSyncAt: new Date() },
+        where: { id: { in: validIds } },
+      });
+    } catch (e) {
+      console.log('error occured', e);
+    }
   }
 }
